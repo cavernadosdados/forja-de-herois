@@ -1,0 +1,5 @@
+{
+  "name": "Forja de Heróis 5e",
+  "description": "Um gerador de personagens de D&D 5ª Edição alimentado por IA, utilizando o Livro do Jogador como base para criar fichas completas a partir de descrições textuais.",
+  "requestFramePermissions": []
+}
