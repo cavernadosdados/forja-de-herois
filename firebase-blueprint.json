@@ -1,0 +1,50 @@
+{
+  "entities": {
+    "Character": {
+      "title": "Character",
+      "description": "A D&D 5e character sheet",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "nome": { "type": "string" },
+        "raca": { "type": "string" },
+        "classe": { "type": "string" },
+        "nivel": { "type": "number" },
+        "antecedente": { "type": "string" },
+        "tendencia": { "type": "string" },
+        "atributos": { "type": "object" },
+        "modificadores": { "type": "object" },
+        "vida_maxima": { "type": "number" },
+        "vida_atual": { "type": "number" },
+        "death_saves": { "type": "object" },
+        "classe_armadura": { "type": "number" },
+        "deslocamento": { "type": "number" },
+        "iniciativa": { "type": "number" },
+        "bonus_proficiencia": { "type": "number" },
+        "pericias": { "type": "array", "items": { "type": "string" } },
+        "equipamentos": { "type": "array", "items": { "type": "string" } },
+        "habilidades": { "type": "array", "items": { "type": "string" } },
+        "magias": { "type": "array", "items": { "type": "string" } },
+        "imagem_url": { "type": "string" },
+        "historia_resumida": { "type": "string" },
+        "talento": { "type": "string" },
+        "maneirismo": { "type": "string" },
+        "interacao": { "type": "string" },
+        "tracos_personality": { "type": "string" },
+        "ideais": { "type": "string" },
+        "vinculos": { "type": "string" },
+        "defeitos": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nome", "raca", "classe", "nivel"]
+    }
+  },
+  "firestore": {
+    "characters": {
+      "schema": "Character",
+      "description": "Collection of D&D characters"
+    }
+  }
+}

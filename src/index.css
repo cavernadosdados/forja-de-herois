@@ -1,0 +1,55 @@
+/* Autor: -SUBSTITUA PELO SEU NOME- */
+/* Suporte do SO: -SUBSTITUA PELO SUPORTE DO SEU SO- */
+/* Descrição: Estilos globais e temas para o D&D Character Generator. */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=MedievalSharp&family=Cinzel:wght@400;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-fantasy: "MedievalSharp", cursive;
+  --font-cinzel: "Cinzel", serif;
+  
+  --color-parchment: #F5E6C4;
+  --color-leather: #8B4513;
+  --color-dnd-red: #B91C1C;
+  --color-gold: #D4AF37;
+}
+
+@layer base {
+  body {
+    @apply bg-stone-900 text-gray-100 min-h-screen font-sans;
+    background-image: radial-gradient(circle at center, #2c1810 0%, #0c0a09 100%);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-fantasy;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/10 backdrop-blur-md border border-white/20 rounded-xl shadow-2xl;
+  }
+  
+  .dnd-button {
+    @apply px-6 py-3 bg-dnd-red text-white font-fantasy font-bold rounded-lg 
+           shadow-lg hover:bg-red-700 hover:scale-105 active:scale-95 
+           transition-all duration-200 border-b-4 border-red-900;
+  }
+
+  .parchment-card {
+    @apply bg-parchment text-gray-900 rounded-lg shadow-xl border-2 border-leather relative overflow-hidden;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Fim de index.css --- */

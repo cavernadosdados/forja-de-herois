@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: characters
+    // Document ID: auto-generated
+    // Fields:
+    //   - id: string (optional)
+    //   - userId: string (required, immutable) - owner of the character
+    //   - nome: string (required, max 100)
+    //   - raca: string (required, max 50)
+    //   - classe: string (required, max 50)
+    //   - nivel: number (required, 1-20)
+    //   - antecedente: string (optional)
+    //   - tendencia: string (optional)
+    //   - atributos: map (required)
+    //   - modificadores: map (required)
+    //   - vida_maxima: number (required)
+    //   - vida_atual: number (required)
+    //   - death_saves: map (required)
+    //   - classe_armadura: number (required)
+    //   - deslocamento: number (required)
+    //   - iniciativa: number (required)
+    //   - bonus_proficiencia: number (required)
+    //   - pericias: list (optional)
+    //   - equipamentos: list (optional)
+    //   - habilidades: list (optional)
+    //   - magias: list (optional)
+    //   - imagem_url: string (optional)
+    //   - historia_resumida: string (optional)
+    //   - talento: string (optional)
+    //   - maneirismo: string (optional)
+    //   - interacao: string (optional)
+    //   - tracos_personality: string (optional)
+    //   - ideais: string (optional)
+    //   - vinculos: string (optional)
+    //   - defeitos: string (optional)
+    //   - createdAt: timestamp (optional)
+    //   - updatedAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.email == "cavernadosdados@gmail.com" && request.auth.token.email_verified == true);
+    }
+
+    function isValidCharacter(data) {
+      return data.nome is string && data.nome.size() > 0 && data.nome.size() <= 100 &&
+             data.raca is string && data.raca.size() <= 50 &&
+             data.classe is string && data.classe.size() <= 50 &&
+             data.nivel is number && data.nivel >= 1 && data.nivel <= 20 &&
+             data.userId == request.auth.uid;
+    }
+
+    match /characters/{characterId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+      allow create: if isAuthenticated() && isValidCharacter(request.resource.data);
+      allow update: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin()) && isValidCharacter(request.resource.data);
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}

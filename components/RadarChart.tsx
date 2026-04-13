@@ -1,9 +1,25 @@
+// Autor: -SUBSTITUA PELO SEU NOME-
+// Suporte do SO: -SUBSTITUA PELO SUPORTE DO SEU SO-
+// Descrição: Gráfico de radar para visualização de atributos de D&D.
+
 import React from 'react';
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer } from 'recharts';
-import { AbilityScores } from '../types';
+import {
+  Radar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  ResponsiveContainer,
+} from 'recharts';
 
 interface StatsRadarProps {
-  stats: AbilityScores;
+  stats: {
+    Forca: number;
+    Destreza: number;
+    Constituicao: number;
+    Inteligencia: number;
+    Sabedoria: number;
+    Carisma: number;
+  };
 }
 
 const StatsRadar: React.FC<StatsRadarProps> = ({ stats }) => {
@@ -17,18 +33,20 @@ const StatsRadar: React.FC<StatsRadarProps> = ({ stats }) => {
   ];
 
   return (
-    <div className="h-64 w-full relative z-10">
+    <div className="w-full h-48 flex items-center justify-center">
       <ResponsiveContainer width="100%" height="100%">
         <RadarChart cx="50%" cy="50%" outerRadius="70%" data={data}>
-          <PolarGrid stroke="#5D4037" strokeOpacity={0.3} />
-          <PolarAngleAxis dataKey="subject" tick={{ fill: '#5D4037', fontSize: 12, fontWeight: 'bold', fontFamily: 'Cinzel' }} />
+          <PolarGrid stroke="#8b4513" strokeOpacity={0.2} />
+          <PolarAngleAxis 
+            dataKey="subject" 
+            tick={{ fill: '#4a3728', fontSize: 10, fontWeight: 'bold' }} 
+          />
           <Radar
             name="Atributos"
             dataKey="A"
-            stroke="#8B0000"
-            strokeWidth={2}
-            fill="#8B0000"
-            fillOpacity={0.4}
+            stroke="#b91c1c"
+            fill="#b91c1c"
+            fillOpacity={0.5}
           />
         </RadarChart>
       </ResponsiveContainer>
@@ -37,3 +55,5 @@ const StatsRadar: React.FC<StatsRadarProps> = ({ stats }) => {
 };
 
 export default StatsRadar;
+
+// --- Fim de RadarChart.tsx ---

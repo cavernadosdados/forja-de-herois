@@ -1,101 +1,78 @@
+// Autor: -SUBSTITUA PELO SEU NOME-
+// Suporte do SO: -SUBSTITUA PELO SUPORTE DO SEU SO-
+// Descrição: Serviço de integração com Gemini para geração de personagens D&D 5e com raças de Monstros do Multiverso e PHB.
+
 import { GoogleGenAI, Type } from "@google/genai";
 import { CharacterData } from "../types";
 
-// Contexto expandido com base no Livro do Jogador, Guia de Volo e Guia de Xanathar
 const DND_CONTEXT = `
-REGRAS DO D&D 5ª EDIÇÃO (Baseado no Livro do Jogador, Guia de Volo e Guia de Xanathar):
+REGRAS DO D&D 5ª EDIÇÃO (Baseado no Livro do Jogador, Guia de Xanathar e Mordenkainen Apresenta: Monstros do Multiverso):
 
-1. RAÇAS DE PERSONAGEM:
-   - Anão: Da Colina (+Sab, Tenacidade), Da Montanha (+For, Armaduras).
-   - Elfo: Alto (+Int, Truque), Da Floresta (+Sab, Veloz), Drow (+Car, Magia Drow).
-   - Halfling: Pés-Leves (+Car, Furtividade), Robusto (+Con, Resistência).
-   - Humano: Padrão (+1 em tudo) ou Variante (Talento).
-   - Draconato: Sopro e Resistência (Cromático ou Metálico).
-   - Gnomo: Da Floresta (+Des, Ilusão), Das Rochas (+Con, Artífice).
-   - Meio-Elfo: +2 Car, +1 em dois outros, Perícias, Ancestral Feérico.
-   - Meio-Orc: Força e Const, Ameaçador, Resistência Implacável, Ataques Selvagens.
-   - Tiefling: Inteligência e Carisma, Resistência Infernal, Legado Infernal.
-   
-   RAÇAS DO GUIA DE VOLO & OUTROS:
-   - Aasimar: +2 Car. Subraças: Protetor (+1 Sab, Alma Radiante/Voo), Flagelador (+1 Con, Consumação Radiante), Caído (+1 For, Mortalha Necrótica).
-   - Firbolg: +2 Sab, +1 For. Magia Firbolg, Passo Oculto, Fala com Bestas e Plantas.
-   - Golias: +2 For, +1 Con. Resistência de Pedra, Construção Poderosa.
-   - Kenku: +2 Des, +1 Sab. Mimetismo, Perito em Falsificação.
-   - Povo-Lagarto: +2 Con, +1 Sab. Mordida, Armadura Natural (13+Des), Artesão.
-   - Tabaxi: +2 Des, +1 Car. Agilidade Felina, Garras, Escalada.
-   - Tritão: +1 For, +1 Con, +1 Car. Anfíbio, Controle do Ar e Água.
-   - Raças Monstruosas: Bugbear (Alcance), Goblin (Escapada Ágil), Hobgoblin (Salvar a Cara), Kobold (Tática de Bando), Orc (Agressividade), Yuan-ti (Resistência à Magia).
+1. CRIAÇÃO DE PERSONAGEM (Regras de Monstros do Multiverso & PHB):
+   - Aumento de Atributo: +2 em um e +1 em outro, OU +1 em três atributos diferentes (Regra de Tasha/Multiverso).
+   - Idiomas: Comum e outro idioma acordado com o DM.
+   - Tipo de Criatura: A maioria é Humanoide, mas alguns são Feéricos (Centauro, Duplicante, Fada, Sátiro).
 
-2. CLASSES E SUBCLASSES (Incluindo XANATHAR):
-   - Bárbaro: 
-     * Caminho do Furioso (Berserker)
-     * Caminho do Guerreiro Totêmico
-     * Caminho do Guardião Ancestral (Xanathar): Protege aliados com espíritos.
-     * Caminho do Arauto da Tempestade (Xanathar): Aura de fogo, gelo ou raio.
-     * Caminho do Fanático (Xanathar - Zealot): Dano radiante/necrótico, difícil de matar.
-   
-   - Bardo: 
-     * Colégio do Conhecimento (Lore)
-     * Colégio da Bravura (Valor)
-     * Colégio do Glamour (Xanathar): Aparência feérica, comando.
-     * Colégio das Espadas (Xanathar): Floreios de combate, lâmina veloz.
-     * Colégio dos Sussurros (Xanathar): Psíquico, medo, disfarce de sombras.
+2. RAÇAS PADRÃO (Livro do Jogador):
+   - Anão: Resiliência Anã, Conhecimento de Pedra, Visão no Escuro.
+   - Elfo: Ancestralidade Feérica, Transe, Sentidos Aguçados.
+   - Halfling: Sortudo, Bravura, Agilidade Halfling.
+   - Humano: Versatilidade (Perícia e Talento extra se variante).
+   - Draconato: Ancestralidade Dracônica (Sopro e Resistência).
+   - Gnomo: Astúcia Gnômica, Visão no Escuro.
+   - Meio-Elfo: Versatilidade em Perícias, Ancestralidade Feérica.
+   - Meio-Orc: Ataques Selvagens, Resistência Implacável.
+   - Tiefling: Resistência Infernal, Legado Infernal (Magias).
 
-   - Bruxo: 
-     * Patronos: Arquifada, Corruptor, Grande Antigo.
-     * O Celestial (Xanathar): Cura, luz, fogo sagrado.
-     * O Lâmina Maldita (Xanathar - Hexblade): Combate corpo a corpo, maldição, espectro.
-     * Pactos: Corrente, Lâmina, Tomo.
+3. RAÇAS (Mordenkainen Apresenta: Monstros do Multiverso):
+   - Aarakocra: Voo (sem armadura média/pesada), Garras (1d6), Lufada de Vento (3º nível).
+   - Aasimar: Mãos Curativas (d4s = bônus prof.), Truque Luz, Resistência Celestial. Revelação Celestial (3º nível): Consumação Radiante, Espírito Radiante (Voo) ou Manto Necrótico.
+   - Bugurso: Ataque Surpresa (2d6), Membros Longos (+1.5m alcance), Sorrateiro, Porte Poderoso.
+   - Centauro: Feérico, 12m, Carga (ataque bônus cascos), Cascos (1d6), Afinidade com a Natureza.
+   - Duergar: Fortitude Psiônica, Magia Duergar (3º: Aumentar/Reduzir, 5º: Invisibilidade), Resistência a Toxinas.
+   - Duplicante: Feérico, Instinto Duplicante (2 perícias), Metamorfo (mudar aparência/voz/tamanho).
+   - Eladrin: Passo Feérico (Teleporte 9m + efeito da estação no 3º nível: Outono, Inverno, Primavera, Verão).
+   - Elfo Marinho: Natação, Anfíbio, Amigo do Mar (falar com animais aquáticos), Resistência Gélido.
+   - Fada: Feérico, Voo, Magia das Fadas (Arte Druídica, 3º: Fogo das Fadas, 5º: Aumentar/Reduzir).
+   - Firbolg: Fala da Fera e da Folha, Magia Firbolg (Detectar Magia, Disfarçar-se), Passo Oculto (invisibilidade bônus).
+   - Genasi: 
+     * Água: Anfíbio, Resistência Ácido, Chamado da Onda (3º: Criar/Destruir Água, 5º: Caminhar sobre Águas).
+     * Ar: 10.5m, Fôlego Infinito, Resistência Elétrica, Unir-se ao Vento (3º: Queda Suave, 5º: Levitação).
+     * Fogo: Resistência Fogo, Abarcar a Chama (3º: Mãos Flamejantes, 5º: Lâmina Flamejante).
+     * Terra: Caminhada Telúrica, Fundir-se à Pedra (5º: Passo sem Rastro).
+   - Githyanki: Conhecimento Astral (perícia/arma extra), Psionismo (3º: Salto, 5º: Passo Nebuloso), Resiliência Psíquica.
+   - Githzerai: Disciplina Mental, Psionismo (3º: Égide, 5º: Detectar Pensamentos), Resiliência Psíquica.
+   - Gnomo das Profundezas: Camuflagem Svirfneblin, Dádiva (3º: Disfarçar-se, 5º: Indetectável), Resistência à Magia.
+   - Goblin: Fuga Ligeira (Desengajar/Esconder bônus), Fúria dos Pequenos (dano extra), Ancestralidade Feérica.
+   - Golias: Duro como Pedra (reduzir dano 1d12+Con), Nascido nas Montanhas (Resistência Gélido), Pequeno Gigante.
+   - Hobgoblin: Presente Feérico (Ajudar bônus + efeito no 3º: Hospitalidade, Despeito ou Passagem), Sorte dos Muitos.
+   - Kenku: Especialista em Cópias, Lembrança Kenku (vantagem em perícias), Mimetismo.
+   - Kobold: Grito Dracônico (vantagem aliados), Legado Kobold (Astúcia, Enfrentamento ou Feitiçaria).
+   - Laparlonj (Harengon): Disparo da Lebre (+Iniciativa), Salto do Coelho, Sorte nos Pés (1d4 salvaguarda Des).
+   - Minotauro: Chifrada em Arranco, Chifres (1d6), Chifres de Aríete (empurrar bônus), Memória Labiríntica.
+   - Morfos (Shifter): Instintos Bestiais, Morfismo (Transformar bônus: Caça Selvagem, Passo Ágil, Pele de Fera ou Presa Longa).
+   - Orc: Pico de Adrenalina (Correr bônus + PV temp), Resistência Implacável, Porte Poderoso.
+   - Reptante (Lizardfolk): Armadura Natural (13+Des), Mandíbula Faminta (ataque bônus + PV temp), Mordida (1d6).
+   - Sátiro: Feérico, 10.5m, Aríete (1d6), Farrista, Resistência a Magia, Saltos de Alegria.
+   - Shadar-kai: Benção da Rainha Corvo (Teleporte + Resistência no 3º), Resistência Necrótica.
+   - Tabaxi: Escalada, Agilidade Felina (dobrar velocidade), Garras (1d6), Talento Felino.
+   - Tortuga: Armadura Natural (CA 17), Casco Defensivo (+4 CA), Garras (1d6), Prender a Respiração.
+   - Tritão: Anfíbio, Controle Ar/Água (3º: Névoa/Lufada, 5º: Caminhar Águas), Resistência Gélido, Emissário do Mar.
+   - Yuan-ti: Conjuração Ofídica (Amizade Animal, 3º: Sugestão), Resistência a Magia e Veneno.
 
-   - Clérigo: 
-     * Domínios: Conhecimento, Enganação, Guerra, Luz, Natureza, Tempestade, Vida.
-     * Domínio da Forja (Xanathar): Criação de itens, armadura pesada, fogo.
-     * Domínio da Sepultura (Xanathar): Evita morte, detecta mortos-vivos, anula críticos.
-
-   - Druida: 
-     * Círculo da Terra, Círculo da Lua.
-     * Círculo dos Sonhos (Xanathar): Cura feérica, teleporte.
-     * Círculo do Pastor (Xanathar): Totens espirituais, invocação poderosa.
-
-   - Feiticeiro: 
-     * Linhagem Dracônica, Magia Selvagem.
-     * Alma Favorecida (Xanathar - Divine Soul): Acesso a magias de clérigo, cura.
-     * Magia das Sombras (Xanathar): Cão de presságio, passo das sombras.
-     * Feitiçaria da Tempestade (Xanathar): Voo breve, dano elétrico/trovejante.
-
-   - Guerreiro: 
-     * Campeão, Cavaleiro Arcano, Mestre de Batalha.
-     * Arqueiro Arcano (Xanathar): Flechas mágicas com efeitos variados.
-     * Cavaleiro (Xanathar): Proteção de aliados, montaria.
-     * Samurai (Xanathar): Vantagem em ataques (Espírito Guerreiro), resolve.
-
-   - Ladino: 
-     * Assassino, Ladrão, Trapaceiro Arcano.
-     * Inquiridor (Xanathar): Detectar mentiras, combate perspicaz.
-     * Mentor (Xanathar - Mastermind): Ajuda à distância, disfarce, manipulação.
-     * Batedor (Xanathar - Scout): Natureza, sobrevivência, mobilidade (escaramuça).
-     * Espadachim (Xanathar - Swashbuckler): Iniciativa com Carisma, duelo, ataque e fuga.
-
-   - Mago: 
-     * Escolas: Abjuração, Conjuração, Adivinhação, Encantamento, Evocação, Ilusão, Necromancia, Transmutação.
-     * Magia de Guerra (Xanathar): Iniciativa alta, Deflexão Arcana (+CA/+Resistência).
-
-   - Monge: 
-     * Caminho da Mão Aberta, Sombra, Quatro Elementos.
-     * Caminho do Mestre Bêbado (Xanathar): Movimento imprevisível, sorte.
-     * Caminho do Kensei (Xanathar): Mestre de armas específicas (corpo a corpo e distância).
-     * Caminho da Alma Solar (Xanathar): Rajadas de energia radiante (hadouken).
-
-   - Paladino: 
-     * Juramentos: Devoção, Anciões, Vingança.
-     * Juramento da Conquista (Xanathar): Medo, dominação, precisão.
-     * Juramento da Redenção (Xanathar): Paz, proteção, absorver dano, não-letal.
-
-   - Patrulheiro: 
-     * Caçador, Mestre das Bestas.
-     * Perseguidor Obscuro (Xanathar - Gloom Stalker): Invisível no escuro, emboscada, iniciativa.
-     * Andarilho do Horizonte (Xanathar - Horizon Walker): Teleporte, dano de força, portais.
-     * Exterminador de Monstros (Xanathar - Monster Slayer): Contra conjuradores e monstros específicos.
+3. CLASSES E SUBCLASSES (Incluindo XANATHAR):
+   - Bárbaro: Berserker, Totêmico, Guardião Ancestral, Arauto da Tempestade, Fanático.
+   - Bardo: Conhecimento, Bravura, Glamour, Espadas, Sussurros.
+   - Bruxo: Arquifada, Corruptor, Grande Antigo, Celestial, Lâmina Maldita.
+   - Clérigo: Conhecimento, Enganação, Guerra, Luz, Natureza, Tempestade, Vida, Forja, Sepultura.
+   - Druida: Terra, Lua, Sonhos, Pastor.
+   - Feiticeiro: Dracônica, Selvagem, Alma Favorecida, Sombras, Tempestade.
+   - Guerreiro: Campeão, Cavaleiro Arcano, Mestre de Batalha, Arqueiro Arcano, Cavaleiro, Samurai.
+   - Ladino: Assassino, Ladrão, Trapaceiro Arcano, Inquiridor, Mentor, Batedor, Espadachim.
+   - Mago: Abjuração, Conjuração, Adivinhação, Encantamento, Evocação, Ilusão, Necromancia, Transmutação, Guerra.
+   - Monge: Mão Aberta, Sombra, Quatro Elementos, Mestre Bêbado, Kensei, Alma Solar.
+   - Paladino: Devoção, Anciões, Vingança, Conquista, Redenção.
+   - Patrulheiro: Caçador, Mestre das Bestas, Perseguidor Obscuro, Andarilho do Horizonte, Exterminador de Monstros.
 
 3. TALENTOS RACIAIS (XANATHAR - APÊNDICE):
    - Anão: Agachamento Ágil, Fortitude Anã.
@@ -114,12 +91,6 @@ REGRAS DO D&D 5ª EDIÇÃO (Baseado no Livro do Jogador, Guia de Volo e Guia de 
    - Nível 3: Erupção de Terra, Flechas Flamejantes, Invocar Inimigos, Maremoto, Pequeno Servo, Transferência de Vida, Trovão.
    - Nível 4: Esfera Aquosa, Guardião da Natureza, Raio Adoecente.
    - Nível 5: Aurora, Dança Macabra, Golpe de Vento de Aço (Steel Wind Strike), Inundação de Energia Negativa, Passo Distante.
-
-5. ITENS MÁGICOS COMUNS (XANATHAR):
-   - Armadura da Libertação (solta com ação), Armadura de Fumaça, Varinha de Sorrisos, Capa de Muitas Modas (muda aparência), Rubi do Mago de Guerra (arma vira foco), Chapéu de Mago (truques), Pedra da Boa Sorte, Botas de Pegadas Falsas, Escudo da Expressão.
-
-6. ANTECEDENTES:
-   Use os antecedentes padrão do Livro do Jogador, mas enriqueça a história usando as tabelas de "Esta é Sua Vida" do Xanathar (Pais, Irmãos, Eventos de Vida, Rivais).
 `;
 
 const characterSchema = {
@@ -156,6 +127,15 @@ const characterSchema = {
       required: ["Forca", "Destreza", "Constituicao", "Inteligencia", "Sabedoria", "Carisma"]
     },
     vida_maxima: { type: Type.INTEGER },
+    vida_atual: { type: Type.INTEGER, description: "Vida atual do personagem (inicialmente igual à máxima)" },
+    death_saves: {
+      type: Type.OBJECT,
+      properties: {
+        successes: { type: Type.INTEGER, description: "Inicializar com 0" },
+        failures: { type: Type.INTEGER, description: "Inicializar com 0" }
+      },
+      required: ["successes", "failures"]
+    },
     classe_armadura: { type: Type.INTEGER },
     deslocamento: { type: Type.INTEGER, description: "Em metros (ex: 9, 7.5, 6)" },
     iniciativa: { type: Type.INTEGER },
@@ -165,16 +145,33 @@ const characterSchema = {
     habilidades: { 
       type: Type.ARRAY, 
       items: { type: Type.STRING },
-      description: "Lista COMPLETA de traços raciais (incluindo Talentos Raciais do Xanathar se aplicável), características de classe e subclasse (especialmente as do Xanathar). Inclua descrições curtas."
+      description: "Lista COMPLETA de traços raciais (incluindo Talentos Raciais do Xanathar se aplicável), características de classe e subclasse. Inclua descrições curtas."
     },
-    magias: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Lista de Truques e Magias conhecidas/preparadas baseadas na classe e nível. Use magias do Xanathar se adequado." },
-    historia_resumida: { type: Type.STRING, description: "Um parágrafo criativo sobre a origem, usando tabelas de vida do Xanathar como inspiração." },
+    magias: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Lista de Truques e Magias conhecidas/preparadas baseadas na classe e nível." },
+    
+    historia_resumida: { 
+      type: Type.STRING, 
+      description: "Uma história DETALHADA e RICA (mínimo 2 parágrafos) cobrindo origem, família, eventos marcantes da vida e motivação, usando as tabelas 'Esta é Sua Vida' do Xanathar como inspiração." 
+    },
+    talento: { 
+      type: Type.STRING, 
+      description: "Um Talento ou Hobby único (Ex: Ótimo com crianças, Bebe até cair, Carpinteiro experiente, Malabarista, Memória perfeita, etc.)" 
+    },
+    maneirismo: { 
+      type: Type.STRING, 
+      description: "Um tique verbal ou físico (Ex: Usa palavra errada, Mastiga algo, Faz trocadilhos, Enrola o cabelo, Fala alto, Olha pro horizonte, etc.)" 
+    },
+    interacao: { 
+      type: Type.STRING, 
+      description: "Traço de interação com outros (Ex: Desconfiado, Quieto, Curioso, Argumentativo, Amigável, Rude, etc.)" 
+    },
+
     tracos_personalidade: { type: Type.STRING },
     ideais: { type: Type.STRING },
     vinculos: { type: Type.STRING },
     defeitos: { type: Type.STRING },
   },
-  required: ["nome", "raca", "classe", "atributos", "modificadores", "vida_maxima", "classe_armadura", "historia_resumida", "habilidades"]
+  required: ["nome", "raca", "classe", "atributos", "modificadores", "vida_maxima", "vida_atual", "death_saves", "classe_armadura", "historia_resumida", "talento", "maneirismo", "interacao", "habilidades"]
 };
 
 export const generateCharacter = async (userDescription: string): Promise<CharacterData> => {
@@ -183,27 +180,25 @@ export const generateCharacter = async (userDescription: string): Promise<Charac
   }
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const model = "gemini-2.5-flash"; 
+  const model = "gemini-3-flash-preview"; 
   
   const prompt = `
     Você é um Mestre de D&D 5ª Edição especialista, com acesso completo ao Livro do Jogador, Guia de Volo e Guia de Xanathar.
-    Crie uma ficha de personagem completa e jogável baseada na descrição do usuário.
+    Crie uma ficha de personagem completa e rica baseada na descrição do usuário.
     
-    CONTEXTO DE REGRAS (Use isso para validar as escolhas de raça, classe, magias e talentos):
+    CONTEXTO DE REGRAS:
     ${DND_CONTEXT}
     
     DESCRIÇÃO DO USUÁRIO: "${userDescription}"
     
     Instruções:
-    1. Analise a descrição. Se o usuário pedir algo específico do Xanathar (ex: "Guerreiro Samurai" ou "Bruxo Hexblade"), use as regras desse livro. Se for vago, sinta-se livre para sugerir subclasses do Xanathar se encaixarem no tema.
-    2. Distribua os atributos de forma otimizada.
-    3. Calcule Modificadores, CA, PV, Iniciativa e Proficiência.
-    4. Equipamentos: Adicione itens básicos e considere dar um "Item Mágico Comum" do Xanathar se fizer sentido para o antecedente (ex: Capa de Muitas Modas para um Bardo).
-    5. Habilidades: Liste tudo. Se o personagem for de uma raça que tem Talentos Raciais no Xanathar e o nível permitir (ex: Variante Humano ou nível 4+), considere incluí-los.
-    6. Magias: Inclua magias do Xanathar (ex: Lâmina Sombria, Absorver Elementos) se apropriado para a classe.
-    7. História: Use a inspiração das tabelas "Esta é Sua Vida" do Xanathar para criar vínculos e defeitos interessantes.
-    8. Responda APENAS com o JSON solicitado.
-    9. O idioma deve ser PORTUGUÊS (PT-BR).
+    1. Analise a descrição e crie um personagem mecanicamente sólido e interpretativamente rico.
+    2. ROLEPLAY DO XANATHAR: É OBRIGATÓRIO preencher os campos 'talento', 'maneirismo' e 'interacao' com características criativas baseadas nas tabelas de peculiaridades do Xanathar.
+    3. HISTÓRIA: A 'historia_resumida' deve ser substancial (não apenas uma linha). Inclua detalhes sobre o local de nascimento, família ou mentor, e o evento que o levou a se aventurar.
+    4. Distribua atributos, calcule CA, PV (vida_atual = vida_maxima), Iniciativa.
+    5. Habilidades: Liste todas as características de raça e classe.
+    6. Equipamentos: Adicione pacote inicial e considere um item de sabor pessoal.
+    7. Responda APENAS com o JSON solicitado em PORTUGUÊS (PT-BR).
   `;
 
   try {
@@ -213,7 +208,7 @@ export const generateCharacter = async (userDescription: string): Promise<Charac
       config: {
         responseMimeType: "application/json",
         responseSchema: characterSchema,
-        temperature: 0.7,
+        temperature: 0.75,
       }
     });
 
@@ -233,7 +228,7 @@ export const levelUpCharacter = async (currentCharacter: CharacterData): Promise
   }
 
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-  const model = "gemini-2.5-flash";
+  const model = "gemini-3-flash-preview";
 
   const prompt = `
     Você é um Mestre de D&D 5ª Edição.
@@ -247,14 +242,14 @@ export const levelUpCharacter = async (currentCharacter: CharacterData): Promise
     
     INSTRUÇÕES PARA O LEVEL UP:
     1. Aumente o nível do personagem em +1.
-    2. Aumente a Vida Máxima (vida_maxima) baseada no dado de vida da classe + modificador de constituição (use a média arredondada para cima).
-    3. Atualize o Bônus de Proficiência se o novo nível exigir (níveis 5, 9, 13, 17).
-    4. Se o personagem conjura magias, adicione novos slots e/ou magias conhecidas. Consulte as listas de magias do Xanathar para novas opções poderosas.
-    5. Se o novo nível conferir incremento de atributo (Ability Score Improvement), aumente o atributo principal ou ADICIONE UM TALENTO (possivelmente um Talento Racial do Xanathar se os pré-requisitos forem atendidos). RECALCULE os modificadores.
-    6. ADICIONE quaisquer novas 'habilidades' de classe ou arquétipo (verifique subclasses do Xanathar).
-    7. Mantenha a história, nome, antecedentes e personalidade inalterados.
+    2. Aumente a Vida Máxima e atualize vida_atual.
+    3. Atualize Death Saves para 0/0.
+    4. Atualize Bônus de Proficiência e Magias se necessário.
+    5. Adicione Habilidades de Classe/Subclasse do novo nível.
+    6. Se houver incremento de atributo, atualize atributos e modificadores.
+    7. MANTENHA INALTERADOS: História, Talento, Maneirismo, Interação, Personalidade, Ideais, Vínculos, Defeitos.
     
-    Responda APENAS com o JSON atualizado seguindo o mesmo schema.
+    Responda APENAS com o JSON atualizado.
   `;
 
   try {
@@ -264,7 +259,7 @@ export const levelUpCharacter = async (currentCharacter: CharacterData): Promise
       config: {
         responseMimeType: "application/json",
         responseSchema: characterSchema,
-        temperature: 0.5, 
+        temperature: 0.5,
       }
     });
 
@@ -277,3 +272,64 @@ export const levelUpCharacter = async (currentCharacter: CharacterData): Promise
     throw error;
   }
 };
+
+export const generateCharacterImage = async (character: CharacterData, style: string): Promise<string> => {
+  if (!process.env.API_KEY) {
+    throw new Error("API Key não encontrada.");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const model = 'gemini-2.5-flash-image';
+
+  const stylePrompts: Record<string, string> = {
+    'minimalista': 'style minimalist, clean lines, simple colors, white background, flat illustration',
+    'realista': 'style high fantasy realism, cinematic lighting, 8k resolution, detailed textures, epic environment',
+    'rascunho': 'style rough pencil sketch, hand drawn, charcoal strokes, artistic notebook look',
+    'cartaz de procurado': 'style "wanted" poster, old parchment texture, monochromatic brown ink, rustic western/fantasy look',
+    'noir': 'style film noir, high contrast black and white, dramatic shadows, moody atmosphere',
+    'pincelado': 'style oil painting, thick brush strokes, rich colors, classical masterpiece feel',
+    'aquarela': 'style soft watercolor painting, bleeding colors, artistic paper texture, delicate details',
+    'anime': 'style high quality fantasy anime illustration, vibrant colors, clean cel shading, expressive character design, cinematic anime look',
+    'pixel art': 'style high quality 16-bit pixel art, sprite work, retro video game aesthetic, vibrant colors, limited palette, clean pixels'
+  };
+
+  const chosenStyle = stylePrompts[style] || stylePrompts['realista'];
+
+  const prompt = `A fantasy character portrait of a ${character.raca} ${character.classe} named ${character.nome}. 
+    The character is a D&D hero. 
+    Equipment: ${character.equipamentos.join(', ')}. 
+    Art Style: ${chosenStyle}. 
+    High quality, centered subject, full body representation, fantasy setting.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: model,
+      contents: [{ parts: [{ text: prompt }] }],
+      config: {
+        imageConfig: {
+          aspectRatio: "1:1"
+        }
+      }
+    });
+
+    if (!response.candidates || response.candidates.length === 0) {
+        throw new Error("Nenhum candidato retornado pela IA.");
+    }
+
+    let base64Image = '';
+    for (const part of response.candidates[0].content.parts) {
+      if (part.inlineData) {
+        base64Image = `data:image/png;base64,${part.inlineData.data}`;
+        break;
+      }
+    }
+
+    if (!base64Image) throw new Error("Não foi possível gerar a imagem nos planos astrais.");
+    return base64Image;
+  } catch (error) {
+    console.error("Erro ao gerar imagem:", error);
+    throw error;
+  }
+};
+
+// --- Fim de geminiService.ts ---

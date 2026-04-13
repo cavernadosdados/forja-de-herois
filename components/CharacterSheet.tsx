@@ -1,8 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { CharacterData } from '../types';
+// Autor: -SUBSTITUA PELO SEU NOME-
+// Suporte do SO: -SUBSTITUA PELO SUPORTE DO SEU SO-
+// Descrição: Componente de ficha de personagem detalhada para D&D 5e.
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { CharacterData, DeathSaves } from '../types';
 import StatsRadar from './RadarChart';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { generateCharacterImage } from '../services/geminiService';
+import { compressBase64Image } from '../services/imageUtils';
 
 interface CharacterSheetProps {
   data: CharacterData;
@@ -26,7 +32,6 @@ const StatBox: React.FC<{
   const [highlight, setHighlight] = useState(false);
 
   useEffect(() => {
-    // Ativa o destaque quando o modificador muda
     setHighlight(true);
     const timer = setTimeout(() => setHighlight(false), 600);
     return () => clearTimeout(timer);
@@ -59,14 +64,51 @@ const StatBox: React.FC<{
   );
 };
 
+const DeathSaveCircles: React.FC<{
+  label: string;
+  count: number;
+  onChange: (count: number) => void;
+  isEditing: boolean;
+}> = ({ label, count, onChange, isEditing }) => {
+  const handleClick = (index: number) => {
+    const newValue = index + 1;
+    if (count === newValue) {
+      onChange(newValue - 1);
+    } else {
+      onChange(newValue);
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between w-full max-w-[140px]">
+      <span className="text-[10px] uppercase font-bold text-gray-600 text-right w-16 mr-2 tracking-wide">{label}</span>
+      <div className="flex gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <div 
+            key={i}
+            onClick={() => handleClick(i)}
+            className={`w-3.5 h-3.5 rounded-full border-2 border-gray-500 cursor-pointer transition-all hover:scale-110 shadow-sm ${
+              i < count 
+                ? (label === 'SUCESSO' ? 'bg-green-600 border-green-700' : 'bg-red-600 border-red-700') 
+                : 'bg-transparent hover:bg-gray-300'
+            }`}
+          ></div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate, onSave, onLevelUp }) => {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [showImageModal, setShowImageModal] = useState(false);
   const [localData, setLocalData] = useState<CharacterData>(data);
+  const [currentStyle, setCurrentStyle] = useState<string>('realista');
   const [newSkill, setNewSkill] = useState('');
 
-  // Sincroniza se a prop data mudar externamente (ex: load)
   useEffect(() => {
     setLocalData(data);
   }, [data]);
@@ -84,6 +126,16 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
   const handleTextChange = (field: keyof CharacterData, value: string | number) => {
     setLocalData({ ...localData, [field]: value });
   };
+
+  const handleHpChange = (change: number) => {
+    const newHp = Math.min(Math.max(0, (localData.vida_atual || 0) + change), localData.vida_maxima);
+    handleTextChange('vida_atual', newHp);
+  }
+
+  const handleDeathSaveChange = (type: 'successes' | 'failures', value: number) => {
+    const newDeathSaves = { ...localData.death_saves, [type]: value };
+    setLocalData({ ...localData, death_saves: newDeathSaves });
+  }
 
   const handleArrayChange = (field: keyof CharacterData, value: string[]) => {
       setLocalData({ ...localData, [field]: value });
@@ -104,14 +156,48 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
     setLocalData({ ...localData, pericias: updatedSkills });
   };
 
-  const saveChanges = () => {
-    onUpdate(localData);
-    setIsEditing(false);
+  const handleGenerateImage = async (style: string) => {
+    setShowImageModal(false);
+    setIsGeneratingImage(true);
+    setCurrentStyle(style);
+    try {
+      let imageUrl = await generateCharacterImage(localData, style);
+      try {
+        imageUrl = await compressBase64Image(imageUrl);
+      } catch (compErr) {
+        console.error("Erro ao comprimir imagem gerada:", compErr);
+      }
+      const updated = { ...localData, imagem_url: imageUrl };
+      setLocalData(updated);
+      onUpdate(updated);
+    } catch (err) {
+      alert("Os deuses da arte estão ocupados. Tente novamente mais tarde.");
+    } finally {
+      setIsGeneratingImage(false);
+    }
   };
 
-  const cancelChanges = () => {
-    setLocalData(data);
-    setIsEditing(false);
+  const handleDownloadImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!localData.imagem_url) return;
+    const link = document.createElement('a');
+    link.href = localData.imagem_url;
+    const styleSlug = currentStyle.replace(/\s+/g, '_');
+    const charName = localData.nome.replace(/\s+/g, '_');
+    link.download = `${charName}_${styleSlug}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleViewImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!localData.imagem_url) return;
+    const newWindow = window.open();
+    if (newWindow) {
+      newWindow.document.write(`<img src="${localData.imagem_url}" style="max-width:100%; height:auto;">`);
+      newWindow.document.title = `Visualizando ${localData.nome}`;
+    }
   };
 
   const exportToPDF = async () => {
@@ -119,17 +205,15 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
     setIsExporting(true);
     
     try {
-      // Usa html2canvas para capturar o elemento
       const canvas = await html2canvas(sheetRef.current, {
-        scale: 2, // Melhora a qualidade
-        backgroundColor: '#F5E6C4', // Garante o fundo pergaminho
+        scale: 2,
+        backgroundColor: '#F5E6C4',
         logging: false,
-        useCORS: true // Para carregar fontes/imagens externas se necessário
+        useCORS: true
       });
       
       const imgData = canvas.toDataURL('image/png');
       
-      // Cria PDF A4 Vertical
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
@@ -137,16 +221,8 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
       const imgWidth = canvas.width;
       const imgHeight = canvas.height;
       
-      // Calcula proporção para caber na largura da página
-      const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
-      
-      // Centraliza se for menor, ou ajusta largura
-      const finalWidth = pdfWidth; // Força largura total
+      const finalWidth = pdfWidth;
       const finalHeight = (imgHeight * finalWidth) / imgWidth;
-      
-      // Se a altura for maior que uma página, o ideal seria multipagina, 
-      // mas para simplicidade vamos ajustar ou deixar cortar/criar nova pagina
-      // Aqui vamos ajustar para caber se possível, ou apenas imprimir o topo
       
       let heightLeft = finalHeight;
       let position = 0;
@@ -170,12 +246,61 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
     }
   };
 
+  const styles = [
+    { id: 'minimalista', name: 'Minimalista', icon: '🎨' },
+    { id: 'realista', name: 'Realista', icon: '📸' },
+    { id: 'rascunho', name: 'Rascunho', icon: '✏️' },
+    { id: 'cartaz de procurado', name: 'Procurado', icon: '📜' },
+    { id: 'noir', name: 'Noir', icon: '🕵️' },
+    { id: 'pincelado', name: 'Pincelado', icon: '🖌️' },
+    { id: 'aquarela', name: 'Aquarela', icon: '💧' },
+    { id: 'anime', name: 'Anime', icon: '👘' },
+    { id: 'pixel art', name: 'Pixel Art', icon: '👾' },
+  ];
+
+  const saveChanges = () => {
+    onUpdate(localData);
+    setIsEditing(false);
+  };
+
+  const cancelChanges = () => {
+    setLocalData(data);
+    setIsEditing(false);
+  };
+
   return (
     <div ref={sheetRef} className="w-full max-w-4xl bg-parchment text-gray-900 shadow-2xl rounded-lg overflow-hidden border-4 border-double border-leather relative mb-8">
-      {/* Background Texture Overlay */}
       <div className="absolute inset-0 pointer-events-none opacity-10 bg-[url('https://www.transparenttextures.com/patterns/paper.png')]"></div>
 
-      {/* Action Bar - Ignorado na exportação */}
+      {showImageModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowImageModal(false)}>
+           <div className="bg-parchment w-full max-w-md p-6 rounded-lg border-4 border-leather shadow-2xl" onClick={e => e.stopPropagation()}>
+              <h2 className="text-2xl font-fantasy text-dnd-red font-bold text-center mb-4">Escolha o Estilo de Arte</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {styles.map(style => (
+                  <button
+                    key={style.id}
+                    onClick={() => handleGenerateImage(style.id)}
+                    className="flex flex-col items-center p-3 bg-white/50 border border-leather/30 rounded hover:bg-dnd-red/10 hover:border-dnd-red transition-all group"
+                  >
+                    <span className="text-3xl mb-1 group-hover:scale-110 transition-transform">{style.icon}</span>
+                    <span className="font-bold text-xs uppercase text-gray-700">{style.name}</span>
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => setShowImageModal(false)} className="w-full mt-6 py-2 bg-gray-600 text-white font-bold rounded hover:bg-gray-700">Fechar</button>
+           </div>
+        </div>
+      )}
+
+      {isGeneratingImage && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+           <div className="animate-spin w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full mb-4"></div>
+           <h2 className="text-2xl font-fantasy text-parchment mb-2">Pintando seu herói...</h2>
+           <p className="text-stone-400 italic">Isso pode levar alguns segundos nos planos astrais.</p>
+        </div>
+      )}
+
       <div data-html2canvas-ignore className="bg-leather/10 p-2 flex justify-between items-center border-b border-leather/20 px-6">
         <div className="flex gap-2">
           <button onClick={onReset} className="text-xs uppercase font-bold text-stone-600 hover:text-dnd-red flex items-center gap-1">
@@ -220,53 +345,8 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
         </div>
       </div>
 
-      {/* Header */}
-      <div className="bg-dnd-red text-parchment p-6 relative z-10 shadow-md">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div className="w-full">
-            {isEditing ? (
-              <input 
-                className="text-4xl font-fantasy font-bold bg-red-900/50 text-parchment border-b border-parchment/50 w-full focus:outline-none"
-                value={localData.nome}
-                onChange={(e) => handleTextChange('nome', e.target.value)}
-              />
-            ) : (
-              <h1 className="text-4xl font-fantasy font-bold">{localData.nome}</h1>
-            )}
-            
-            <div className="text-lg font-body italic opacity-90 flex gap-2 mt-1">
-              {isEditing ? (
-                <div className="flex gap-2 w-full">
-                  <input className="bg-red-900/30 px-1 rounded w-1/3 text-parchment" value={localData.raca} onChange={(e) => handleTextChange('raca', e.target.value)} />
-                  <input className="bg-red-900/30 px-1 rounded w-1/3 text-parchment" value={localData.classe} onChange={(e) => handleTextChange('classe', e.target.value)} />
-                  <span>Nível</span>
-                  <input type="number" className="bg-red-900/30 px-1 rounded w-12 text-parchment" value={localData.nivel} onChange={(e) => handleTextChange('nivel', parseInt(e.target.value))} />
-                </div>
-              ) : (
-                <span>{localData.raca} {localData.classe} de Nível {localData.nivel}</span>
-              )}
-            </div>
-          </div>
-          
-          <div className="text-right min-w-[150px]">
-            <div className="font-bold uppercase tracking-wider text-sm opacity-80">Antecedente</div>
-            {isEditing ? (
-              <input className="font-fantasy text-xl bg-red-900/30 text-right text-parchment w-full" value={localData.antecedente} onChange={(e) => handleTextChange('antecedente', e.target.value)} />
-            ) : (
-              <div className="font-fantasy text-xl">{localData.antecedente}</div>
-            )}
-            {isEditing ? (
-              <input className="text-sm mt-1 bg-red-900/30 text-right text-parchment w-full" value={localData.tendencia} onChange={(e) => handleTextChange('tendencia', e.target.value)} />
-            ) : (
-              <div className="text-sm opacity-80 mt-1">{localData.tendencia}</div>
-            )}
-          </div>
-        </div>
-      </div>
-
       <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
         
-        {/* Left Column: Stats & Skills */}
         <div className="md:col-span-1 space-y-6">
           <div className="grid grid-cols-2 gap-3">
             <StatBox label="Força" value={localData.atributos.Forca} mod={localData.modificadores.Forca} isEditing={isEditing} onChange={(v) => handleStatChange('Forca', v)} />
@@ -277,12 +357,10 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
             <StatBox label="Carisma" value={localData.atributos.Carisma} mod={localData.modificadores.Carisma} isEditing={isEditing} onChange={(v) => handleStatChange('Carisma', v)} />
           </div>
 
-          {/* Chart */}
           <div className="bg-white/30 rounded-lg p-2 border border-leather/20">
             <StatsRadar stats={localData.atributos} />
           </div>
 
-          {/* Proficiencies */}
           <div className="bg-white/40 p-4 rounded-lg border border-leather/30">
             <h3 className="font-fantasy font-bold text-dnd-red border-b border-dnd-red mb-2">Perícias & Prof.</h3>
             <div className="text-sm mb-2">
@@ -325,10 +403,8 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
           </div>
         </div>
 
-        {/* Middle & Right Columns */}
         <div className="md:col-span-2 space-y-6">
           
-          {/* Combat Stats Row */}
           <div className="flex flex-wrap justify-around bg-leather/10 p-4 rounded-lg border-2 border-leather shadow-inner gap-4">
             <div className="text-center">
               <div className="text-xs font-bold uppercase text-gray-600">Classe de Armadura</div>
@@ -359,6 +435,26 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
                 <div className="text-3xl font-fantasy font-bold text-dnd-red">{localData.deslocamento}m</div>
               )}
             </div>
+            
+            <div className="text-center relative">
+              <div className="text-xs font-bold uppercase text-gray-600">Vida Atual</div>
+              <div className="flex items-center gap-2 justify-center">
+                {!isEditing && (
+                  <button onClick={() => handleHpChange(-1)} className="w-6 h-6 bg-red-200 text-red-800 rounded-full flex items-center justify-center hover:bg-red-300 font-bold text-xs">-</button>
+                )}
+                {isEditing ? (
+                  <input type="number" className="text-3xl font-fantasy font-bold text-green-700 w-16 text-center bg-transparent border-b border-dnd-red" value={localData.vida_atual} onChange={(e) => handleTextChange('vida_atual', parseInt(e.target.value))} />
+                ) : (
+                  <div className={`text-3xl font-fantasy font-bold ${localData.vida_atual && localData.vida_atual < localData.vida_maxima / 2 ? 'text-red-600' : 'text-green-700'}`}>
+                    {localData.vida_atual}
+                  </div>
+                )}
+                {!isEditing && (
+                  <button onClick={() => handleHpChange(1)} className="w-6 h-6 bg-green-200 text-green-800 rounded-full flex items-center justify-center hover:bg-green-300 font-bold text-xs">+</button>
+                )}
+              </div>
+            </div>
+
             <div className="text-center">
               <div className="text-xs font-bold uppercase text-gray-600">Vida Máxima</div>
               {isEditing ? (
@@ -367,23 +463,74 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
                 <div className="text-3xl font-fantasy font-bold text-dnd-red">{localData.vida_maxima}</div>
               )}
             </div>
+
+             <div className="text-center">
+              <div className="text-xs font-bold uppercase text-gray-600 mb-1">Testes de Morte</div>
+              <div className="flex flex-col gap-1">
+                <DeathSaveCircles 
+                  label="SUCESSO" 
+                  count={localData.death_saves?.successes || 0} 
+                  onChange={(v) => handleDeathSaveChange('successes', v)}
+                  isEditing={isEditing}
+                />
+                <DeathSaveCircles 
+                  label="FALHA" 
+                  count={localData.death_saves?.failures || 0} 
+                  onChange={(v) => handleDeathSaveChange('failures', v)}
+                  isEditing={isEditing}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Story & Traits */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-             <div className="bg-white/40 p-4 rounded-lg border border-leather/30 shadow-sm">
-                <h3 className="font-fantasy font-bold text-dnd-red border-b border-dnd-red mb-2">História</h3>
-                {isEditing ? (
-                  <textarea 
-                    className="w-full h-64 text-sm bg-white/80 p-2 border border-gray-300 rounded focus:ring-2 focus:ring-dnd-red focus:outline-none"
-                    value={localData.historia_resumida}
-                    onChange={(e) => handleTextChange('historia_resumida', e.target.value)}
-                  />
-                ) : (
-                  <p className="text-sm leading-relaxed italic text-gray-800">
-                    {localData.historia_resumida}
-                  </p>
-                )}
+             <div className="bg-white/40 p-4 rounded-lg border border-leather/30 shadow-sm flex flex-col gap-4">
+                
+                <div className="grid grid-cols-1 gap-2 border-b border-leather/20 pb-4">
+                  <h3 className="font-fantasy font-bold text-gray-700 text-sm mb-1">Peculiaridades & Detalhes</h3>
+                  
+                  <div className="flex flex-col gap-2">
+                    <div className="bg-white/50 p-2 rounded text-sm border border-leather/10">
+                      <span className="font-bold text-xs uppercase text-dnd-red block">Talento / Hobby</span>
+                      {isEditing ? (
+                        <input className="w-full bg-transparent border-b border-gray-400 focus:outline-none focus:border-dnd-red" value={localData.talento} onChange={(e) => handleTextChange('talento', e.target.value)} />
+                      ) : (
+                        <span className="italic text-gray-800">{localData.talento || "-"}</span>
+                      )}
+                    </div>
+                    <div className="bg-white/50 p-2 rounded text-sm border border-leather/10">
+                      <span className="font-bold text-xs uppercase text-dnd-red block">Maneirismo</span>
+                      {isEditing ? (
+                        <input className="w-full bg-transparent border-b border-gray-400 focus:outline-none focus:border-dnd-red" value={localData.maneirismo} onChange={(e) => handleTextChange('maneirismo', e.target.value)} />
+                      ) : (
+                        <span className="italic text-gray-800">{localData.maneirismo || "-"}</span>
+                      )}
+                    </div>
+                    <div className="bg-white/50 p-2 rounded text-sm border border-leather/10">
+                      <span className="font-bold text-xs uppercase text-dnd-red block">Interação</span>
+                      {isEditing ? (
+                        <input className="w-full bg-transparent border-b border-gray-400 focus:outline-none focus:border-dnd-red" value={localData.interacao} onChange={(e) => handleTextChange('interacao', e.target.value)} />
+                      ) : (
+                        <span className="italic text-gray-800">{localData.interacao || "-"}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-fantasy font-bold text-dnd-red border-b border-dnd-red mb-2">História</h3>
+                  {isEditing ? (
+                    <textarea 
+                      className="w-full h-80 text-sm bg-white/80 p-2 border border-gray-300 rounded focus:ring-2 focus:ring-dnd-red focus:outline-none"
+                      value={localData.historia_resumida}
+                      onChange={(e) => handleTextChange('historia_resumida', e.target.value)}
+                    />
+                  ) : (
+                    <p className="text-sm leading-relaxed italic text-gray-800 whitespace-pre-line">
+                      {localData.historia_resumida}
+                    </p>
+                  )}
+                </div>
              </div>
              <div className="space-y-4">
                 <div className="bg-white/40 p-3 rounded border-l-4 border-dnd-red">
@@ -421,7 +568,6 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
              </div>
           </div>
 
-          {/* Equipment & Spells */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white/40 p-4 rounded-lg border border-leather/30 h-full">
               <h3 className="font-fantasy font-bold text-dnd-red border-b border-dnd-red mb-2">Equipamento Inicial</h3>
@@ -470,7 +616,6 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
             )}
           </div>
           
-          {/* New Section: Class & Racial Abilities */}
           <div className="col-span-full">
              <div className="bg-white/40 p-4 rounded-lg border border-leather/30 h-full">
                 <h3 className="font-fantasy font-bold text-dnd-red border-b border-dnd-red mb-2 flex items-center gap-2">
@@ -505,3 +650,5 @@ const CharacterSheet: React.FC<CharacterSheetProps> = ({ data, onReset, onUpdate
 };
 
 export default CharacterSheet;
+
+// --- Fim de CharacterSheet.tsx ---
